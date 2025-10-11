@@ -1,14 +1,10 @@
-# Тестовый скрипт для эмулятора командной строки
+# Тест 3: Обработка ошибок
+ls not_existing_folder
+cd not_existing_folder
+cat not_existing_file.txt
+mkdir
+touch
+unknowncmd
 
-# Переход в созданную директорию
-cd test_directory
 
-# Просмотр всех файлов в директории
-ls
-
-# Несуществующая команда
-print
-
-# Завершение работы
-#exit
 

@@ -1,18 +1,13 @@
-# Тестовый скрипт для эмулятора командной строки
+# Тест 2: Модификация виртуальной файловой системы
+vfs-info
+cd home/user
+mkdir projects
+cd projects
+touch newfile.txt
+ls
+cat newfile.txt
+cd ..
+ls
+du
 
-# Проверка базовых команд
-ls  
-
-# Переход в созданную директорию
-cd test_directory
-
-
-# Возвращение в корневую директорию
-cd /Documents /Practise
-
-#Несуществующая команда
-echo
-
-# Завершение работы
-#exit
 
