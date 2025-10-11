@@ -3,6 +3,9 @@ import socket
 import tkinter as tk
 from tkinter import ttk
 import argparse
+import zipfile
+import hashlib
+import io
 
 
 class ShellEmulatorGUI(tk.Tk):
@@ -24,16 +27,18 @@ class ShellEmulatorGUI(tk.Tk):
 
         self.username = username
         self.hostname = hostname
+        self.vfs_name = None
+        self.vfs_hash = None
+        self.vfs_files = None
 
-        self.vfs_path = vfs_path
         if vfs_path:
-            if os.path.isdir(vfs_path):
-                print(f"Отладка VFS загружен из: {vfs_path}")
+            if os.path.isfile(vfs_path):
+                self._load_vfs(vfs_path)
             else:
-                print(f"Ошибка VFS путь не существует: {vfs_path}")
-                self.vfs_path = None
+                print(f"Ошибка: VFS файл не найден: {vfs_path}")
+                self.vfs_files = None
         else:
-            print("Отладка VFS не задан — используется виртуальное окружение")
+            print("Отладка: VFS не задан — используется виртуальное окружение (пустая файловая система)")
 
         self.geometry("800x480")
         self.minsize(560, 320)
@@ -79,33 +84,54 @@ class ShellEmulatorGUI(tk.Tk):
     def _writeln(self, s: str = ""):
         self._write(s + "\n")
 
+    def _load_vfs(self, path: str):
+        self.vfs_name = os.path.basename(path)
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+                self.vfs_hash = hashlib.sha256(data).hexdigest()
+                with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
+                    self.vfs_files = zf.namelist()
+            print(f"VFS загружен: {self.vfs_name}, файлов: {len(self.vfs_files)}")
+        except Exception as e:
+            print(f"Ошибка загрузки VFS: {e}")
+            self.vfs_files = None
+
     def _on_enter(self, _event=None):
         self._submit()
 
     def _submit(self):
         cmdline = self.var.get()
         self.var.set("")
-
         self._write(self._prompt() + cmdline + "\n")
-
         parts = cmdline.strip().split()
         if not parts:
             self._write(self._prompt())
             self.entry.focus_set()
             return
-
         command, *args = parts
+        self._handle_command(command, args)
 
-        if command in ("ls", "cd"):
+    def _handle_command(self, command, args):
+        if command == "ls":
             args_str = ", ".join(args) if args else "(нет аргументов)"
-            self._writeln(f"Команда: {command}, аргументы: {args_str}")
+            self._writeln(f"Команда ls: {args_str}")
+        elif command == "cd":
+            args_str = ", ".join(args) if args else "(нет аргументов)"
+            self._writeln(f"Команда cd: {args_str}")
+        elif command == "vfs-info":
+            if self.vfs_files is not None:
+                self._writeln(f"Имя VFS: {self.vfs_name}")
+                self._writeln(f"SHA-256: {self.vfs_hash}")
+                self._writeln(f"Количество файлов: {len(self.vfs_files)}")
+            else:
+                self._writeln("VFS не загружена.")
         elif command == "exit":
             self._writeln("Выход.")
-            self.after(50, self.destroy)
+            self.after(100, self.destroy)
             return
         else:
             self._writeln(f"Неизвестная команда: {command}")
-
         self._write(self._prompt())
         self.entry.focus_set()
 
@@ -123,25 +149,15 @@ class ShellEmulatorGUI(tk.Tk):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-
             self._write(self._prompt() + line + "\n")
-
             parts = line.split()
             if not parts:
-                self._write(self._prompt())
                 continue
-
             command, *args = parts
-
-            if command in ("ls", "cd"):
-                args_str = ", ".join(args) if args else "(нет аргументов)"
-                self._writeln(f"Команда: {command}, аргументы: {args_str}")
-            elif command == "exit":
-                self._writeln("Выход.")
-                self.after(1000, self.destroy)
-                return
-            else:
-                self._writeln(f"Неизвестная команда: {command}")
+            try:
+                self._handle_command(command, args)
+            except Exception as e:
+                self._writeln(f"Ошибка в строке {line_num}: {e}")
 
         self._writeln("=== Скрипт выполнен ===")
         self._write(self._prompt())
@@ -150,9 +166,8 @@ class ShellEmulatorGUI(tk.Tk):
 
 def main():
     parser = argparse.ArgumentParser(description="Эмулятор оболочки с поддержкой VFS и скриптов")
-    parser.add_argument("-vfs", type=str, help="Путь к виртуальной файловой системе")
+    parser.add_argument("-vfs", type=str, help="Путь к виртуальной файловой системе (ZIP)")
     parser.add_argument("-script", type=str, help="Путь к стартовому скрипту")
-
     args = parser.parse_args()
 
     app = ShellEmulatorGUI(vfs_path=args.vfs, script_path=args.script)
